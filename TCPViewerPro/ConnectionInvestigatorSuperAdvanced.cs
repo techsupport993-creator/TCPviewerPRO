@@ -129,8 +129,8 @@ public sealed partial class MainForm
         {
             Dock = DockStyle.Bottom, Height = 52, BackColor = panel,
             ForeColor = muted, Padding = new Padding(9, 8, 5, 3),
-            Text = $"Showing {events.Count} PID-matched observations retained in this app session. " +
-                   "Observations are NOT packet events or actual start times; PID reuse can mix different processes."
+            Text = $"Showing {events.Count} observations matched by PID and process start time retained in this app session. " +
+                   "Observations are when the app first saw an endpoint. Events without a known process start time are excluded."
         };
         var eventGrid = new DataGridView();
         ConfigureGrid(eventGrid);

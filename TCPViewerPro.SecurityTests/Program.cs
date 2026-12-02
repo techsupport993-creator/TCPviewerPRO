@@ -208,8 +208,15 @@ var rawDeep = ConnectionInvestigatorForensics.FormatDeepReport(investigation, in
     socketRows, observedRows, redactSensitive: false);
 Assert(rawDeep.Contains("192.168.4.3:52212") && rawDeep.Contains("[fe80::1%7]:5353") &&
        rawDeep.Contains("8.8.8.8:443"), "unredacted technician report contains captured socket and event details");
-Assert(rawDeep.Contains("PID-matched historical events can belong to another process after PID reuse"),
-    "session observations clearly warn about PID reuse");
+Assert(rawDeep.Contains("Session observations require a matching PID and known process start time."),
+    "session report explains process identity matching");
+var observedStart = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+Assert(ConnectionInvestigatorForensics.IsSameObservedProcess(42, observedStart, 42, observedStart),
+    "matching PID and process start time retain the observation");
+Assert(!ConnectionInvestigatorForensics.IsSameObservedProcess(42, observedStart, 42, observedStart.AddSeconds(-1)),
+    "reused PID excludes the old process observation");
+Assert(!ConnectionInvestigatorForensics.IsSameObservedProcess(42, DateTime.MinValue, 42, DateTime.MinValue),
+    "unknown process start times cannot establish identity");
 
 Assert(SecurityGuards.IsCriticalWindowsProcess("lsass", @"C:\Windows\System32\lsass.exe"), "LSASS protected");
 Assert(SecurityGuards.IsCriticalWindowsProcess("svchost", @"C:\Windows\System32\svchost.exe"), "svchost protected");

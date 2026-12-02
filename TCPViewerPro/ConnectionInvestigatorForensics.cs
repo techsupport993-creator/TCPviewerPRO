@@ -53,6 +53,9 @@ internal static class ConnectionInvestigatorForensics
             observations.Count);
     }
 
+    internal static bool IsSameObservedProcess(int pid, DateTime startedUtc, int observedPid, DateTime observedStartedUtc) =>
+        pid > 0 && startedUtc != DateTime.MinValue && pid == observedPid && startedUtc == observedStartedUtc;
+
     internal static string FormatDeepReport(
         ConnectionInvestigation selected,
         InvestigationProcessDetails? details,
@@ -70,7 +73,7 @@ internal static class ConnectionInvestigatorForensics
         sb.AppendLine($"Endpoints: {stats.EndpointCount}  TCP: {stats.TcpCount}  UDP: {stats.UdpCount}");
         sb.AppendLine($"TCP ESTABLISHED: {stats.EstablishedCount}  LISTENING: {stats.ListeningCount}");
         sb.AppendLine($"Distinct reported remote IPs: {stats.UniqueRemoteAddresses}  IPv6 local endpoints: {stats.Ipv6Count}");
-        sb.AppendLine($"PID-matched events retained in this app session: {stats.ObservationCount}");
+        sb.AppendLine($"events matched by PID and process start time retained in this app session: {stats.ObservationCount}");
         sb.AppendLine();
         sb.AppendLine("OTHER ENDPOINTS FOR SAME PID (capture-time)");
         int shown = 0;
@@ -101,7 +104,7 @@ internal static class ConnectionInvestigatorForensics
         }
         if (observations.Count > eventsShown)
             sb.AppendLine($"... {observations.Count - eventsShown} additional observations omitted (200-row cap)");
-        if (observations.Count == 0) sb.AppendLine("No PID-matched events in current session history.");
+        if (observations.Count == 0) sb.AppendLine("No events matched by PID and process start time in current session history.");
 
         sb.AppendLine();
         sb.AppendLine("INTERPRETATION BOUNDARIES");
@@ -109,7 +112,7 @@ internal static class ConnectionInvestigatorForensics
         sb.AppendLine("- TCP states are an instantaneous snapshot and can change or disappear.");
         sb.AppendLine("- UDP BOUND sockets have no corresponding remote peer in the IP Helper UDP table.");
         sb.AppendLine("- A session observation is first SEEN by the app, not proof that a connection began then.");
-        sb.AppendLine("- PID-matched historical events can belong to another process after PID reuse.");
+        sb.AppendLine("- Session observations require a matching PID and known process start time.");
         sb.AppendLine("- These values do not identify packet contents, domains visited or malware.");
         return sb.ToString();
     }

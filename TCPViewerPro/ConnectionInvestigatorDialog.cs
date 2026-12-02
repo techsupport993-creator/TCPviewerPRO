@@ -74,7 +74,10 @@ public sealed partial class MainForm
     {
         // Copy fields from the selected row now; later 2-second refreshes must not
         // alter the evidence displayed in an already-open report.
-        var firstSeen = connectionActivity
+        var processObservations = connectionActivity.Where(x =>
+            ConnectionInvestigatorForensics.IsSameObservedProcess(
+                selected.Pid, selected.ProcessStartedUtc, x.Pid, x.ProcessStartedUtc));
+        var firstSeen = processObservations
             .Where(x => x.EndpointKey == selected.EndpointKey)
             .Select(x => (DateTime?)x.SeenAt)
             .OrderBy(x => x)
@@ -87,7 +90,6 @@ public sealed partial class MainForm
             selected.ProcessStartedUtc, DateTime.Now, firstSeen);
 
         // Freeze related table rows and session history when this window opens.
-        // Events are PID matches only: a reused PID can have older unrelated events.
         var socketSnapshot = current
             .Where(x => x.Pid == snapshot.Pid &&
                 (snapshot.ProcessStartedUtc == DateTime.MinValue
@@ -97,8 +99,7 @@ public sealed partial class MainForm
                 x.Protocol, x.State, x.LocalAddress, x.LocalPort,
                 x.RemoteAddress, x.RemotePort))
             .ToArray();
-        var eventSnapshot = connectionActivity
-            .Where(x => x.Pid == snapshot.Pid)
+        var eventSnapshot = processObservations
             .Select(x => new InvestigationEvent(x.SeenAt, x.RemoteAddress, x.RemotePort, x.State))
             .ToArray();
 
