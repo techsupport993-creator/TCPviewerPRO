@@ -13,7 +13,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: tcpviewerpro-windows-release
@@ -21,18 +21,21 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
-      - name: Check project version and existing release
+      - name: Check project version
         id: release
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           [xml]$project = Get-Content 'TCPViewerPro/TCPViewerPro.csproj'
           $version = [string]$project.Project.PropertyGroup.Version
@@ -45,15 +48,6 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -eq 0) {
-            "exists=true" >> $env:GITHUB_OUTPUT
-            Write-Host "Release $tag already exists; not replacing published binaries."
-          } else {
-            "exists=false" >> $env:GITHUB_OUTPUT
-            Write-Host "Release $tag does not exist; will publish it after a successful build."
-          }
-          $global:LASTEXITCODE = 0
       - name: Security regression tests
         run: dotnet run --project TCPViewerPro.SecurityTests/TCPViewerPro.SecurityTests.csproj --configuration Release
       - name: Restore
@@ -92,7 +86,7 @@ jobs:
           $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $name" | Set-Content -Encoding ascii "$name.sha256"
       - name: Upload Windows build artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: tcpviewerpro-windows-x64
           path: |
@@ -101,16 +95,30 @@ jobs:
             TCPViewerPro_v*.exe
             TCPViewerPro_v*.exe.sha256
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.publish_release
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: tcpviewerpro-windows-x64
       - name: Publish public GitHub Release
-        # No public release from a branch/tag push; publication requires an explicit manual run on the version tag.
-        if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.publish_release && steps.release.outputs.exists == 'false'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.version }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
         run: |
-          $exe = 'TCPViewerPro/bin/Release/net10.0-windows/win-x64/publish/TCPViewerPro.exe'
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:RELEASE_TAG already exists."
+            exit 0
+          }
+          $exe = 'TCPViewerPro.exe'
           $checksum = 'TCPViewerPro.exe.sha256'
           $versionedExe = "TCPViewerPro_v$env:VERSION.exe"
           $versionedChecksum = "$versionedExe.sha256"
