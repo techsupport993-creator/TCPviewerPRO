@@ -15,10 +15,12 @@ public sealed partial class MainForm
         DateTime SeenAt,
         string Process,
         int Pid,
+        DateTime ProcessStartedUtc,
         string RemoteAddress,
         int RemotePort,
         string State,
-        string AddressScope);
+        string AddressScope,
+        string EndpointKey);
 
     private static readonly Font ActivityStateFont = new("Segoe UI Semibold", 9F);
     private readonly List<ConnectionActivity> connectionActivity = new();
@@ -263,8 +265,8 @@ public sealed partial class MainForm
     private void RecordConnectionActivity(ConnectionRow row)
     {
         var entry = new ConnectionActivity(
-            DateTime.Now, row.Process, row.Pid, row.RemoteAddress,
-            row.RemotePort, row.State, GetAddressScope(row.RemoteAddress));
+            DateTime.Now, row.Process, row.Pid, row.ProcessStartedUtc, row.RemoteAddress,
+            row.RemotePort, row.State, GetAddressScope(row.RemoteAddress), row.EndpointKey);
         connectionActivity.Insert(0, entry);
         if (connectionActivity.Count > 2000)
             connectionActivity.RemoveRange(2000, connectionActivity.Count - 2000);
